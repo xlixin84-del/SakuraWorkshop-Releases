@@ -58,8 +58,8 @@ jobs:
       - name: Extract source archive
         shell: pwsh
         run: |
-          $archive = "private-source/build-source/SakuraWorkshop-source.tar.gz"
-          if (-not (Test-Path $archive)) { throw "Missing private source archive: $archive" }
+          $archive = "private-source/SakuraWorkshop-V15.1.1-source.tar.gz"
+          if (-not (Test-Path $archive)) { throw "Missing source archive: $archive" }
           New-Item -ItemType Directory -Force -Path source | Out-Null
           tar -xzf $archive -C source
           if (-not (Test-Path "source/app/main.py") -or -not (Test-Path "source/desktop_launcher.py")) {

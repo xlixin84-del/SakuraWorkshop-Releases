@@ -44,7 +44,7 @@ jobs:
             $sourceRef = ("${{ inputs.source_ref }}").Trim()
             $pre = "${{ inputs.prerelease }}"
           } else {
-            $version = "v16.0.0"
+            $version = "v16.1.0"
             $sourceRef = "main"
             $pre = "false"
           }
@@ -87,7 +87,7 @@ jobs:
           root = Path("source")
           main_path = root / "app" / "main.py"
           s = main_path.read_text(encoding="utf-8")
-          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "16.0.0"', 1)
+          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "16.1.0"', 1)
           s = s.replace('GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Updates"', 'GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Releases"', 1)
           # Vidu Q4 fixes live in the private source tree. Assert the documented schema
           # and key normalization are present; do not re-apply legacy array payload patches.
@@ -178,7 +178,7 @@ jobs:
           tar.exe -a -c -f "release/SakuraWorkshop-win64.zip" -C "release/stage" "SakuraWorkshop"
           if ($LASTEXITCODE -ne 0) { throw "Failed to create ZIP archive (tar exit code: $LASTEXITCODE)." }
           $iss = @'
-          #define MyAppVersion "16.0.0"
+          #define MyAppVersion "16.1.0"
           [Setup]
           AppId={{A5E1C71B-67B2-4B2A-9D6D-8EAA9BFA1600}
           AppName=樱花工坊

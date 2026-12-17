@@ -1,0 +1,119 @@
+name: Build and publish Windows release
+
+on:
+  repository_dispatch:
+    types: [publish-sakura-release]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag (for example v15.1.1)
+        required: true
+        type: string
+      source_ref:
+        description: Private source repository ref to build (branch, tag, or commit)
+        required: true
+        default: main
+        type: string
+      prerelease:
+        description: Mark this release as a prerelease
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Resolve release inputs
+        id: release
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "repository_dispatch") {
+            $version = "${{ github.event.client_payload.version }}"
+            $sourceRef = $version
+            $pre = "true"
+          } else {
+            $version = "${{ inputs.version }}"
+            $sourceRef = "${{ inputs.source_ref }}"
+            $pre = "${{ inputs.prerelease }}"
+          }
+          if (-not $version -or $version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9.-]+)?$') {
+            throw "Invalid release version: $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "source_ref=$sourceRef" >> $env:GITHUB_OUTPUT
+          "prerelease=$pre" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout private source
+        uses: actions/checkout@v4
+        with:
+          repository: xlixin84-del/SakuraWorkshop-Updates
+          ref: ${{ steps.release.outputs.source_ref }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: private-source
+
+      - name: Extract source archive
+        shell: pwsh
+        run: |
+          $archive = "private-source/build-source/SakuraWorkshop-source.tar.gz"
+          if (-not (Test-Path $archive)) { throw "Missing private source archive: $archive" }
+          New-Item -ItemType Directory -Force -Path source | Out-Null
+          tar -xzf $archive -C source
+          if (-not (Test-Path "source/app/main.py") -or -not (Test-Path "source/desktop_launcher.py")) {
+            throw "Source archive is incomplete."
+          }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r source/requirements.txt
+          python -m pip install -r source/requirements-desktop.txt
+
+      - name: Build Windows desktop application
+        shell: pwsh
+        run: |
+          Set-Location source
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --add-data "app;app" --collect-all webview --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
+          if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) {
+            throw "Windows build did not produce SakuraWorkshop.exe"
+          }
+          New-Item -ItemType Directory -Force -Path "dist/SakuraWorkshop/data" | Out-Null
+
+      - name: Package update and checksum
+        shell: pwsh
+        run: |
+          Set-Location source
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          $stage = Join-Path $PWD "release/stage/SakuraWorkshop"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          robocopy "dist/SakuraWorkshop" $stage /E /XD data data_before_migration_* /XF *.pyc | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "Failed to stage release package." }
+          Compress-Archive -Path "release/stage/SakuraWorkshop" -DestinationPath "release/SakuraWorkshop-win64.zip" -CompressionLevel Optimal -Force
+          $hash = (Get-FileHash "release/SakuraWorkshop-win64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  SakuraWorkshop-win64.zip" | Set-Content "release/SHA256.txt" -Encoding ascii
+          Remove-Item "release/stage" -Recurse -Force
+          if (-not (Test-Path "release/SakuraWorkshop-win64.zip") -or -not (Test-Path "release/SHA256.txt")) {
+            throw "Release package or checksum is missing."
+          }
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: xlixin84-del/SakuraWorkshop-Releases
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.release.outputs.version }}
+          name: 樱花工坊 ${{ steps.release.outputs.version }}
+          prerelease: ${{ steps.release.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: |
+            source/release/SakuraWorkshop-win64.zip
+            source/release/SHA256.txt

@@ -44,7 +44,7 @@ jobs:
             $sourceRef = ("${{ inputs.source_ref }}").Trim()
             $pre = "${{ inputs.prerelease }}"
           } else {
-            $version = "v15.2.1"
+            $version = "v16.0.0"
             $sourceRef = "main"
             $pre = "false"
           }
@@ -63,15 +63,19 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           path: private-source
 
-      - name: Extract source archive
+      - name: Prepare current source tree
         shell: pwsh
         run: |
-          $archive = "private-source/SakuraWorkshop-V15.1.1-source.tar.gz"
-          if (-not (Test-Path $archive)) { throw "Missing source archive: $archive" }
           New-Item -ItemType Directory -Force -Path source | Out-Null
-          tar -xzf $archive -C source
+          if (Test-Path "private-source/source/app/main.py") {
+            Copy-Item -Path "private-source/source/*" -Destination "source" -Recurse -Force
+          } else {
+            $archive = "private-source/SakuraWorkshop-V15.1.1-source.tar.gz"
+            if (-not (Test-Path $archive)) { throw "Missing current source tree and fallback archive." }
+            tar -xzf $archive -C source
+          }
           if (-not (Test-Path "source/app/main.py") -or -not (Test-Path "source/desktop_launcher.py")) {
-            throw "Source archive is incomplete."
+            throw "Source tree is incomplete."
           }
 
       - name: Apply Vidu Q4 and Windows desktop fixes
@@ -83,7 +87,7 @@ jobs:
           root = Path("source")
           main_path = root / "app" / "main.py"
           s = main_path.read_text(encoding="utf-8")
-          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "15.2.1"', 1)
+          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "16.0.0"', 1)
           s = s.replace('GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Updates"', 'GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Releases"', 1)
           needle = 'def submit_vidu_one(shot_id, model, duration, resolution, aspect_ratio, asset_id, audio, off_peak):'
           helper = '''def _vidu_image_data_url(image_path):
@@ -206,7 +210,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Packaged WinForms/Python.NET smoke test failed with simulated Mark-of-the-Web and loadFromRemoteSources enabled (exit code $LASTEXITCODE)." }
           Write-Host "Packaged EXE passed Python.NET WinForms startup test while Python.Runtime.dll carried a simulated Mark-of-the-Web stream."
 
-      - name: Package update and checksum
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler was not installed." }
+
+      - name: Package update, installer and checksums
         shell: pwsh
         run: |
           Set-Location source
@@ -217,11 +228,55 @@ jobs:
           if ($LASTEXITCODE -ge 8) { throw "Failed to stage release package." }
           tar.exe -a -c -f "release/SakuraWorkshop-win64.zip" -C "release/stage" "SakuraWorkshop"
           if ($LASTEXITCODE -ne 0) { throw "Failed to create ZIP archive (tar exit code: $LASTEXITCODE)." }
-          $hash = (Get-FileHash "release/SakuraWorkshop-win64.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  SakuraWorkshop-win64.zip" | Set-Content "release/SHA256.txt" -Encoding ascii
+          $iss = @'
+          #define MyAppVersion "16.0.0"
+          [Setup]
+          AppId={{A5E1C71B-67B2-4B2A-9D6D-8EAA9BFA1600}
+          AppName=樱花工坊
+          AppVersion={#MyAppVersion}
+          AppPublisher=樱花工坊
+          DefaultDirName={localappdata}\Programs\SakuraWorkshop
+          DefaultGroupName=樱花工坊
+          DisableProgramGroupPage=yes
+          PrivilegesRequired=lowest
+          ArchitecturesInstallIn64BitMode=x64
+          UsePreviousAppDir=yes
+          OutputDir=release
+          OutputBaseFilename=SakuraWorkshop-Setup
+          UninstallDisplayIcon={app}\SakuraWorkshop.exe
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+          CloseApplications=yes
+          RestartApplications=no
+
+          [Tasks]
+          Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加选项"; Flags: unchecked
+
+          [Dirs]
+          Name: "{app}\data"; Flags: uninsneveruninstall
+
+          [Files]
+          Source: "dist\SakuraWorkshop\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "data\*"
+
+          [Icons]
+          Name: "{autoprograms}\樱花工坊"; Filename: "{app}\SakuraWorkshop.exe"; WorkingDir: "{app}"
+          Name: "{autodesktop}\樱花工坊"; Filename: "{app}\SakuraWorkshop.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+          [Run]
+          Filename: "{app}\SakuraWorkshop.exe"; Description: "启动樱花工坊"; Flags: nowait postinstall skipifsilent
+          '@
+          $issPath = Join-Path $PWD "SakuraWorkshop.iss"
+          Set-Content -Path $issPath -Value $iss -Encoding utf8
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc $issPath
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed to create the installer." }
+          $zipHash = (Get-FileHash "release/SakuraWorkshop-win64.zip" -Algorithm SHA256).Hash.ToLower()
+          $setupHash = (Get-FileHash "release/SakuraWorkshop-Setup.exe" -Algorithm SHA256).Hash.ToLower()
+          @("$zipHash  SakuraWorkshop-win64.zip", "$setupHash  SakuraWorkshop-Setup.exe") | Set-Content "release/SHA256.txt" -Encoding ascii
           Remove-Item "release/stage" -Recurse -Force
-          if (-not (Test-Path "release/SakuraWorkshop-win64.zip") -or -not (Test-Path "release/SHA256.txt")) {
-            throw "Release package or checksum is missing."
+          if (-not (Test-Path "release/SakuraWorkshop-win64.zip") -or -not (Test-Path "release/SakuraWorkshop-Setup.exe") -or -not (Test-Path "release/SHA256.txt")) {
+            throw "Release ZIP, installer or checksum is missing."
           }
 
       - name: Publish GitHub Release
@@ -235,4 +290,5 @@ jobs:
           generate_release_notes: true
           files: |
             source/release/SakuraWorkshop-win64.zip
+            source/release/SakuraWorkshop-Setup.exe
             source/release/SHA256.txt

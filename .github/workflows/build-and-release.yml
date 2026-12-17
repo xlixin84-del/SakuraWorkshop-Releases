@@ -150,20 +150,27 @@ jobs:
           s = s.replace(old_error, new_error, 1)
           launcher_path = root / "desktop_launcher.py"
           launcher = launcher_path.read_text(encoding="utf-8")
-          bootstrap = r'''# Windows download protection workaround for the bundled Python.NET assembly.
-          import os as _sw_os
+          bootstrap = r'''# Remove the Mark-of-the-Web stream before Python.NET loads its assembly.
+          import ctypes as _sw_ctypes
           import sys as _sw_sys
           from pathlib import Path as _sw_Path
           if _sw_sys.platform == "win32" and getattr(_sw_sys, "frozen", False):
-              _sw_root = _sw_Path(getattr(_sw_sys, "_MEIPASS", _sw_Path(_sw_sys.executable).parent))
-              _sw_python_runtime = _sw_root / "pythonnet" / "runtime" / "Python.Runtime.dll"
-              if _sw_python_runtime.is_file():
-                  try:
-                      _sw_os.remove(str(_sw_python_runtime) + ":Zone.Identifier")
-                  except FileNotFoundError:
-                      pass
-                  except OSError as _sw_error:
-                      raise RuntimeError("无法解除 Windows 对 Python.Runtime.dll 的下载阻止，请检查文件权限。") from _sw_error
+              _sw_roots = [
+                  _sw_Path(getattr(_sw_sys, "_MEIPASS", _sw_Path(_sw_sys.executable).parent)),
+                  _sw_Path(_sw_sys.executable).parent / "_internal",
+                  _sw_Path(_sw_sys.executable).parent,
+              ]
+              _sw_delete_file = _sw_ctypes.WinDLL("kernel32", use_last_error=True).DeleteFileW
+              _sw_delete_file.argtypes = [_sw_ctypes.c_wchar_p]
+              _sw_delete_file.restype = _sw_ctypes.c_int
+              for _sw_root in _sw_roots:
+                  _sw_python_runtime = _sw_root / "pythonnet" / "runtime" / "Python.Runtime.dll"
+                  if _sw_python_runtime.is_file():
+                      _sw_stream = str(_sw_python_runtime) + ":Zone.Identifier"
+                      if not _sw_delete_file(_sw_stream):
+                          _sw_error_code = _sw_ctypes.get_last_error()
+                          if _sw_error_code not in (2, 3):
+                              raise OSError(_sw_error_code, "无法清除 Python.Runtime.dll 的 Windows 下载阻止标记", _sw_stream)
           if "--runtime-self-test" in _sw_sys.argv:
               import clr
               import webview.platforms.winforms

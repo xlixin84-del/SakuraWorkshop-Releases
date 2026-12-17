@@ -150,27 +150,8 @@ jobs:
           s = s.replace(old_error, new_error, 1)
           launcher_path = root / "desktop_launcher.py"
           launcher = launcher_path.read_text(encoding="utf-8")
-          bootstrap = r'''# Remove the Mark-of-the-Web stream before Python.NET loads its assembly.
-          import ctypes as _sw_ctypes
+          bootstrap = r'''# Minimal packaged-runtime smoke test; .NET source loading is configured beside the EXE.
           import sys as _sw_sys
-          from pathlib import Path as _sw_Path
-          if _sw_sys.platform == "win32" and getattr(_sw_sys, "frozen", False):
-              _sw_roots = [
-                  _sw_Path(getattr(_sw_sys, "_MEIPASS", _sw_Path(_sw_sys.executable).parent)),
-                  _sw_Path(_sw_sys.executable).parent / "_internal",
-                  _sw_Path(_sw_sys.executable).parent,
-              ]
-              _sw_delete_file = _sw_ctypes.WinDLL("kernel32", use_last_error=True).DeleteFileW
-              _sw_delete_file.argtypes = [_sw_ctypes.c_wchar_p]
-              _sw_delete_file.restype = _sw_ctypes.c_int
-              for _sw_root in _sw_roots:
-                  _sw_python_runtime = _sw_root / "pythonnet" / "runtime" / "Python.Runtime.dll"
-                  if _sw_python_runtime.is_file():
-                      _sw_stream = str(_sw_python_runtime) + ":Zone.Identifier"
-                      if not _sw_delete_file(_sw_stream):
-                          _sw_error_code = _sw_ctypes.get_last_error()
-                          if _sw_error_code not in (2, 3):
-                              raise OSError(_sw_error_code, "无法清除 Python.Runtime.dll 的 Windows 下载阻止标记", _sw_stream)
           if "--runtime-self-test" in _sw_sys.argv:
               import clr
               import webview.platforms.winforms
@@ -213,14 +194,17 @@ jobs:
             throw "Windows build did not produce SakuraWorkshop.exe"
           }
           New-Item -ItemType Directory -Force -Path "dist/SakuraWorkshop/data" | Out-Null
+          $configPath = Join-Path $PWD "dist/SakuraWorkshop/SakuraWorkshop.exe.config"
+          $configXml = '<?xml version="1.0" encoding="utf-8"?><configuration><runtime><loadFromRemoteSources enabled="true" /></runtime></configuration>'
+          [System.IO.File]::WriteAllText($configPath, $configXml, [System.Text.UTF8Encoding]::new($false))
           $dll = Join-Path $PWD "dist/SakuraWorkshop/_internal/pythonnet/runtime/Python.Runtime.dll"
           if (-not (Test-Path $dll)) { throw "Packaged Python.Runtime.dll is missing." }
           Set-Content -LiteralPath ($dll + ":Zone.Identifier") -Value ("[ZoneTransfer]" + [Environment]::NewLine + "ZoneId=3") -NoNewline
-          & (Join-Path $PWD "dist/SakuraWorkshop/SakuraWorkshop.exe") --runtime-self-test
-          if ($LASTEXITCODE -ne 0) { throw "Packaged WinForms/Python.NET smoke test failed with exit code $LASTEXITCODE." }
           $blockedStream = Get-Item -LiteralPath $dll -Stream * | Where-Object { $_.Stream -eq "Zone.Identifier" }
-          if ($blockedStream) { throw "Startup did not remove the simulated Windows download-block marker." }
-          Write-Host "Packaged EXE passed Python.NET WinForms startup test with simulated Mark-of-the-Web."
+          if (-not $blockedStream) { throw "Failed to create the simulated Windows download-block marker." }
+          & (Join-Path $PWD "dist/SakuraWorkshop/SakuraWorkshop.exe") --runtime-self-test
+          if ($LASTEXITCODE -ne 0) { throw "Packaged WinForms/Python.NET smoke test failed with simulated Mark-of-the-Web and loadFromRemoteSources enabled (exit code $LASTEXITCODE)." }
+          Write-Host "Packaged EXE passed Python.NET WinForms startup test while Python.Runtime.dll carried a simulated Mark-of-the-Web stream."
 
       - name: Package update and checksum
         shell: pwsh

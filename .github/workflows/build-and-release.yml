@@ -33,7 +33,7 @@ jobs:
         run: |
           if ("${{ github.event_name }}" -eq "repository_dispatch") {
             $version = "${{ github.event.client_payload.version }}"
-            $sourceRef = $version
+            $sourceRef = "main"
             $pre = "true"
           } else {
             $version = "${{ inputs.version }}"

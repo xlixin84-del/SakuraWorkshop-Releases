@@ -116,7 +116,7 @@ jobs:
               raise SystemExit("Vidu patch insertion point not found; refusing to build unpatched source.")
           s = s.replace(needle, helper + needle, 1)
           start_marker = '    raw=Path(image_path).read_bytes()'
-          end_marker = '    try:\\n        r=requests.post'
+          end_marker = '    try:\n        r=requests.post'
           start = s.find(start_marker, s.find(needle))
           end = s.find(end_marker, start)
           if start < 0 or end < 0:
@@ -130,18 +130,18 @@ jobs:
               body=build_vidu_q4_image_payload(data_url, final_prompt, duration, resolution, audio)
           '''
           s = s[:start] + replacement + s[end:]
-          old_error = '        if not r.ok: raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{r.text[:700]}")\\n'
+          old_error = '        if not r.ok: raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{r.text[:700]}")\n'
           new_error = '''        if not r.ok:
-                  provider_error = re.sub(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+", "[图片数据已隐藏]", r.text[:700])
-                  raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{safe_log_text(provider_error)}")
+            provider_error = re.sub(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+", "[图片数据已隐藏]", r.text[:700])
+            raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{safe_log_text(provider_error)}")
           '''
           if old_error not in s:
               raise SystemExit("Vidu error handler patch point not found; refusing to build unpatched source.")
           s = s.replace(old_error, new_error, 1)
           main_path.write_text(s, encoding="utf-8")
           (root / "requirements-desktop.txt").write_text(
-              "# Pinned Windows desktop dependencies to avoid the reported pythonnet/Python.Runtime mismatch.\\n"
-              "pywebview==5.4\\npythonnet==3.0.5\\nclr-loader==0.2.7\\npyinstaller==6.11.1\\n",
+              "# Pinned Windows desktop dependencies to avoid the reported pythonnet/Python.Runtime mismatch.\n"
+              "pywebview==5.4\npythonnet==3.0.5\nclr-loader==0.2.7\npyinstaller==6.11.1\n",
               encoding="utf-8"
           )
           '@ | Set-Content -Path patch_source.py -Encoding utf8

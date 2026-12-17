@@ -66,6 +66,102 @@ jobs:
             throw "Source archive is incomplete."
           }
 
+      - name: Apply Vidu Q4 and Windows desktop fixes
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import re
+          root = Path("source")
+          main_path = root / "app" / "main.py"
+          s = main_path.read_text(encoding="utf-8")
+          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "15.2.0"', 1)
+          s = s.replace('GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Updates"', 'GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Releases"', 1)
+          old = '''def submit_vidu_one(shot_id, model, duration, resolution, aspect_ratio, asset_id, audio, off_peak):
+              s=load_settings(); key=s.get("vidu",{}).get("api_key","")
+          '''
+          new = '''def _vidu_image_data_url(image_path):
+              """Validate actual image bytes and produce the MIME-qualified Base64 URL."""
+              raw = Path(image_path).read_bytes()
+              if not raw:
+                  raise HTTPException(400, "参考图片内容为空，请重新导入图片。")
+              if len(raw) > 9 * 1024 * 1024:
+                  raise HTTPException(400, "图片超过 9MB，请压缩后重试。")
+              if raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                  mime = "image/png"
+              elif raw.startswith(b"\\xff\\xd8\\xff"):
+                  mime = "image/jpeg"
+              elif len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+                  mime = "image/webp"
+              else:
+                  raise HTTPException(400, "参考图片格式无法识别，请重新导入有效的 PNG、JPG 或 WebP 图片。")
+              return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
+
+
+          def build_vidu_q4_image_payload(data_url, prompt, duration, resolution, audio):
+              """Build the documented Vidu Q4 Preview image-to-video request body."""
+              if not isinstance(data_url, str) or not data_url.startswith(("data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,")):
+                  raise ValueError("Vidu 图片必须是带 MIME 类型的 Base64 Data URL。")
+              return {
+                  "model": "viduq4-preview",
+                  "images": [data_url],
+                  "prompt": prompt,
+                  "is_rec": False,
+                  "duration": int(duration),
+                  "resolution": resolution,
+                  "audio": bool(audio),
+              }
+
+
+          def submit_vidu_one(shot_id, model, duration, resolution, aspect_ratio, asset_id, audio, off_peak):
+              s=load_settings(); key=s.get("vidu",{}).get("api_key","")
+          '''
+          if old not in s:
+              raise SystemExit("Vidu patch insertion point not found; refusing to build unpatched source.")
+          s = s.replace(old, new, 1)
+          old2 = '''    raw=Path(image_path).read_bytes()
+              if len(raw)>9*1024*1024: raise HTTPException(400,"图片超过 9MB，请压缩后重试。")
+              mime=mimetypes.guess_type(image_path)[0] or "image/png"
+              data_url=f"data:{mime};base64,"+base64.b64encode(raw).decode()
+              # Official Vidu Q4 image-to-video endpoint; Token authentication.
+              url="https://api.vidu.com/ent/v2/img2video"
+              global_prompt=(s.get("vidu",{}).get("global_prompt") or "").strip()
+              shot_prompt=(sh["prompt"] or "").strip()
+              final_prompt="\\n\\n".join(x for x in (global_prompt,shot_prompt) if x)
+              body={"model":model,"images":[data_url],"prompt":final_prompt,"duration":duration,
+                    "resolution":resolution,"aspect_ratio":aspect_ratio,"audio":audio,"off_peak":off_peak}
+          '''
+          new2 = '''    data_url = _vidu_image_data_url(image_path)
+              # Q4 image-to-video documents a one-image array. Unsupported fields are omitted.
+              url="https://api.vidu.com/ent/v2/img2video"
+              global_prompt=(s.get("vidu",{}).get("global_prompt") or "").strip()
+              shot_prompt=(sh["prompt"] or "").strip()
+              final_prompt="\\n\\n".join(x for x in (global_prompt,shot_prompt) if x)
+              body=build_vidu_q4_image_payload(data_url, final_prompt, duration, resolution, audio)
+          '''
+          if old2 not in s:
+              raise SystemExit("Vidu request-body patch point not found; refusing to build unpatched source.")
+          s = s.replace(old2, new2, 1)
+          old3 = '''        if not r.ok: raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{r.text[:700]}")
+          '''
+          new3 = '''        if not r.ok:
+                      provider_error = re.sub(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+", "[图片数据已隐藏]", r.text[:700])
+                      raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{safe_log_text(provider_error)}")
+          '''
+          if old3 not in s:
+              raise SystemExit("Vidu error handler patch point not found; refusing to build unpatched source.")
+          s = s.replace(old3, new3, 1)
+          main_path.write_text(s, encoding="utf-8")
+          (root / "requirements-desktop.txt").write_text(
+              "# Pinned Windows desktop dependencies to avoid the reported pythonnet/Python.Runtime mismatch.\\n"
+              "pywebview==5.4\\npythonnet==3.0.5\\nclr-loader==0.2.7\\npyinstaller==6.11.1\\n",
+              encoding="utf-8"
+          )
+          '@ | Set-Content -Path patch_source.py -Encoding utf8
+          python patch_source.py
+          python -m py_compile source/app/main.py
+          if ($LASTEXITCODE -ne 0) { throw "Patched source failed Python syntax validation." }
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -77,12 +173,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r source/requirements.txt
           python -m pip install -r source/requirements-desktop.txt
+          python -c "import clr; import webview.platforms.winforms; print('pythonnet and pywebview WinForms backend import OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Windows desktop runtime preflight failed." }
 
       - name: Build Windows desktop application
         shell: pwsh
         run: |
           Set-Location source
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --add-data "app;app" --collect-all webview --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
           if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) {
             throw "Windows build did not produce SakuraWorkshop.exe"
           }

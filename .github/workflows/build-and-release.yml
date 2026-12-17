@@ -121,20 +121,22 @@ jobs:
           end = s.find(end_marker, start)
           if start < 0 or end < 0:
               raise SystemExit("Vidu request-body patch point not found; refusing to build unpatched source.")
-          replacement = '''    data_url = _vidu_image_data_url(image_path)
-              # Q4 image-to-video documents a one-image array. Unsupported fields are omitted.
-              url="https://api.vidu.com/ent/v2/img2video"
-              global_prompt=(s.get("vidu",{}).get("global_prompt") or "").strip()
-              shot_prompt=(sh["prompt"] or "").strip()
-              final_prompt="\\n\\n".join(x for x in (global_prompt,shot_prompt) if x)
-              body=build_vidu_q4_image_payload(data_url, final_prompt, duration, resolution, audio)
-          '''
+          replacement = (
+              "    data_url = _vidu_image_data_url(image_path)\n"
+              "    # Q4 image-to-video documents a one-image array. Unsupported fields are omitted.\n"
+              "    url=\"https://api.vidu.com/ent/v2/img2video\"\n"
+              "    global_prompt=(s.get(\"vidu\",{}).get(\"global_prompt\") or \"\").strip()\n"
+              "    shot_prompt=(sh[\"prompt\"] or \"\").strip()\n"
+              "    final_prompt=\"\\n\\n\".join(x for x in (global_prompt,shot_prompt) if x)\n"
+              "    body=build_vidu_q4_image_payload(data_url, final_prompt, duration, resolution, audio)\n"
+          )
           s = s[:start] + replacement + s[end:]
           old_error = '        if not r.ok: raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{r.text[:700]}")\n'
-          new_error = '''        if not r.ok:
-            provider_error = re.sub(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+", "[图片数据已隐藏]", r.text[:700])
-            raise HTTPException(502,f"Vidu 提交失败（HTTP {r.status_code}）：{safe_log_text(provider_error)}")
-          '''
+          new_error = (
+              "        if not r.ok:\n"
+              "            provider_error = re.sub(r\"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+\", \"[图片数据已隐藏]\", r.text[:700])\n"
+              "            raise HTTPException(502,f\"Vidu 提交失败（HTTP {r.status_code}）：{safe_log_text(provider_error)}\")\n"
+          )
           if old_error not in s:
               raise SystemExit("Vidu error handler patch point not found; refusing to build unpatched source.")
           s = s.replace(old_error, new_error, 1)

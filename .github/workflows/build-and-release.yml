@@ -79,15 +79,18 @@ jobs:
           }
 
       - name: Apply Vidu Q4 and Windows desktop fixes
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         shell: pwsh
         run: |
           @'
           from pathlib import Path
-          import re
+          import re, os
           root = Path("source")
           main_path = root / "app" / "main.py"
           s = main_path.read_text(encoding="utf-8")
-          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "16.1.0"', 1)
+          version = os.environ["RELEASE_VERSION"].lstrip("v")
+          s = re.sub(r'APP_VERSION = "[^"]+"', f'APP_VERSION = "{version}"', s, count=1)
           s = s.replace('GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Updates"', 'GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Releases"', 1)
           # Vidu Q4 fixes live in the private source tree. Assert the documented schema
           # and key normalization are present; do not re-apply legacy array payload patches.
@@ -135,6 +138,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r source/requirements.txt
           python -m pip install -r source/requirements-desktop.txt
+          python -m pip install Pillow
           python -c "import clr; import webview.platforms.winforms; print('pythonnet and pywebview WinForms backend import OK')"
           if ($LASTEXITCODE -ne 0) { throw "Windows desktop runtime preflight failed." }
 
@@ -142,7 +146,9 @@ jobs:
         shell: pwsh
         run: |
           Set-Location source
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
+          python -c "from PIL import Image; im=Image.open(r'app/static/sakuraworkshop-icon.webp').convert('RGBA'); im.save(r'app/static/sakuraworkshop.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          if ($LASTEXITCODE -ne 0) { throw "Application icon conversion failed." }
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --icon "app/static/sakuraworkshop.ico" --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
           if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) {
             throw "Windows build did not produce SakuraWorkshop.exe"
           }
@@ -177,7 +183,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           robocopy "dist/SakuraWorkshop" $stage /E /XD data data_before_migration_* /XF *.pyc | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "Failed to stage release package." }
-          tar.exe -a -c -f "release/SakuraWorkshop-win64.zip" -C "release/stage" "SakuraWorkshop"
+          $portableFile = "SakuraWorkshop-Portable-$env:RELEASE_VERSION.zip"
+          $setupFile = "SakuraWorkshop-Setup-$env:RELEASE_VERSION.exe"
+          $checksumFile = "SakuraWorkshop-SHA256-$env:RELEASE_VERSION.txt"
+          tar.exe -a -c -f ("release/" + $portableFile) -C "release/stage" "SakuraWorkshop"
           if ($LASTEXITCODE -ne 0) { throw "Failed to create ZIP archive (tar exit code: $LASTEXITCODE)." }
           $iss = @'
           #define MyAppVersion "__APP_VERSION__"
@@ -218,14 +227,15 @@ jobs:
           Filename: "{app}\SakuraWorkshop.exe"; Description: "启动樱花工坊"; Flags: nowait postinstall skipifsilent
           '@
           $iss = $iss.Replace("__APP_VERSION__", $env:RELEASE_VERSION.TrimStart("v"))
+          $iss = $iss.Replace("OutputBaseFilename=SakuraWorkshop-Setup", "OutputBaseFilename=SakuraWorkshop-Setup-$env:RELEASE_VERSION")
           $issPath = Join-Path $PWD "SakuraWorkshop.iss"
           Set-Content -Path $issPath -Value $iss -Encoding utf8
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           & $iscc $issPath
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed to create the installer." }
-          $zipHash = (Get-FileHash "release/SakuraWorkshop-win64.zip" -Algorithm SHA256).Hash.ToLower()
-          $setupHash = (Get-FileHash "release/SakuraWorkshop-Setup.exe" -Algorithm SHA256).Hash.ToLower()
-          @("$zipHash  SakuraWorkshop-win64.zip", "$setupHash  SakuraWorkshop-Setup.exe") | Set-Content "release/SHA256.txt" -Encoding ascii
+          $zipHash = (Get-FileHash ("release/" + $portableFile) -Algorithm SHA256).Hash.ToLower()
+          $setupHash = (Get-FileHash ("release/" + $setupFile) -Algorithm SHA256).Hash.ToLower()
+          @("$zipHash  $portableFile", "$setupHash  $setupFile") | Set-Content ("release/" + $checksumFile) -Encoding ascii
           Remove-Item "release/stage" -Recurse -Force
           if (-not (Test-Path "release/SakuraWorkshop-win64.zip") -or -not (Test-Path "release/SakuraWorkshop-Setup.exe") -or -not (Test-Path "release/SHA256.txt")) {
             throw "Release ZIP, installer or checksum is missing."
@@ -241,6 +251,6 @@ jobs:
           prerelease: ${{ steps.release.outputs.prerelease == 'true' }}
           generate_release_notes: true
           files: |
-            source/release/SakuraWorkshop-win64.zip
-            source/release/SakuraWorkshop-Setup.exe
-            source/release/SHA256.txt
+            source/release/SakuraWorkshop-Portable-*.zip
+            source/release/SakuraWorkshop-Setup-*.exe
+            source/release/SakuraWorkshop-SHA256-*.txt

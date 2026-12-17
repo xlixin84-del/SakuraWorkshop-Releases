@@ -237,7 +237,7 @@ jobs:
           $setupHash = (Get-FileHash ("release/" + $setupFile) -Algorithm SHA256).Hash.ToLower()
           @("$zipHash  $portableFile", "$setupHash  $setupFile") | Set-Content ("release/" + $checksumFile) -Encoding ascii
           Remove-Item "release/stage" -Recurse -Force
-          if (-not (Test-Path "release/SakuraWorkshop-win64.zip") -or -not (Test-Path "release/SakuraWorkshop-Setup.exe") -or -not (Test-Path "release/SHA256.txt")) {
+          if (-not (Test-Path ("release/" + $portableFile)) -or -not (Test-Path ("release/" + $setupFile)) -or -not (Test-Path ("release/" + $checksumFile))) {
             throw "Release ZIP, installer or checksum is missing."
           }
 

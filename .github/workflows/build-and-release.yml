@@ -151,7 +151,7 @@ jobs:
           main_path.write_text(s, encoding="utf-8")
           (root / "requirements-desktop.txt").write_text(
               "# Pinned Windows desktop dependencies to avoid the reported pythonnet/Python.Runtime mismatch.\n"
-              "pywebview==5.4\npythonnet==3.0.5\nclr-loader==0.2.7\npyinstaller==6.11.1\n",
+              "pywebview==5.4\npythonnet==3.0.5\nclr-loader==0.2.7.post0\npyinstaller==6.11.1\n",
               encoding="utf-8"
           )
           '@ | Set-Content -Path patch_source.py -Encoding utf8

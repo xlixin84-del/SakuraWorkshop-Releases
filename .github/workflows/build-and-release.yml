@@ -1,6 +1,10 @@
 name: Build and publish Windows release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-and-release.yml
   repository_dispatch:
     types: [publish-sakura-release]
   workflow_dispatch:
@@ -40,7 +44,7 @@ jobs:
             $sourceRef = ("${{ inputs.source_ref }}").Trim()
             $pre = "${{ inputs.prerelease }}"
           } else {
-            $version = "v16.1.0"
+            $version = "v16.2.0"
             $sourceRef = "main"
             $pre = "false"
           }

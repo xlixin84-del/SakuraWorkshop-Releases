@@ -1,0 +1,162 @@
+name: Build Windows artifacts only
+
+on:
+  push:
+    branches:
+      - build-only/*
+    paths:
+      - .github/workflows/build-windows-artifacts.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout private source
+        uses: actions/checkout@v4
+        with:
+          repository: xlixin84-del/SakuraWorkshop-Updates
+          ref: main
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: private-source
+
+      - name: Prepare source and desktop runtime smoke test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path source | Out-Null
+          Copy-Item -Path "private-source/source/*" -Destination "source" -Recurse -Force
+          if (-not (Test-Path "source/app/main.py") -or -not (Test-Path "source/desktop_launcher.py")) {
+            throw "Source tree is incomplete."
+          }
+          @'
+          from pathlib import Path
+          root = Path("source")
+          main_path = root / "app" / "main.py"
+          s = main_path.read_text(encoding="utf-8")
+          s = s.replace('GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Updates"', 'GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Releases"', 1)
+          required = [
+              "def normalize_vidu_api_key(value):",
+              '"images": data_url,',
+              '"is_rec": False,',
+              'headers={"Authorization": f"Token {key}"',
+              "Vidu 认证失败（HTTP 401）",
+          ]
+          missing = [item for item in required if item not in s]
+          if missing:
+              raise SystemExit("Vidu Q4 source preflight failed: " + ", ".join(missing))
+          main_path.write_text(s, encoding="utf-8")
+          launcher_path = root / "desktop_launcher.py"
+          launcher = launcher_path.read_text(encoding="utf-8")
+          bootstrap = r'''# Packaged-runtime smoke test
+          import sys as _sw_sys
+          if "--runtime-self-test" in _sw_sys.argv:
+              import clr
+              import webview.platforms.winforms
+              raise SystemExit(0)
+
+          '''
+          if "--runtime-self-test" not in launcher:
+              launcher_path.write_text(bootstrap + launcher, encoding="utf-8")
+          (root / "requirements-desktop.txt").write_text(
+              "pywebview==5.4\npythonnet==3.0.5\nclr-loader==0.2.7.post0\npyinstaller==6.11.1\n",
+              encoding="utf-8"
+          )
+          '@ | Set-Content -Path prepare_build.py -Encoding utf8
+          python prepare_build.py
+          python -m py_compile source/app/main.py source/desktop_launcher.py
+          if ($LASTEXITCODE -ne 0) { throw "Python syntax validation failed." }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r source/requirements.txt
+          python -m pip install -r source/requirements-desktop.txt
+          python -c "import clr; import webview.platforms.winforms; print('pythonnet and WinForms backend import OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Desktop runtime preflight failed." }
+
+      - name: Build Windows application
+        shell: pwsh
+        run: |
+          Set-Location source
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
+          if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) { throw "SakuraWorkshop.exe was not produced." }
+          New-Item -ItemType Directory -Force -Path "dist/SakuraWorkshop/data" | Out-Null
+          $config = '<?xml version="1.0" encoding="utf-8"?><configuration><runtime><loadFromRemoteSources enabled="true" /></runtime></configuration>'
+          [System.IO.File]::WriteAllText((Join-Path $PWD "dist/SakuraWorkshop/SakuraWorkshop.exe.config"), $config, [System.Text.UTF8Encoding]::new($false))
+          $dll = Join-Path $PWD "dist/SakuraWorkshop/_internal/pythonnet/runtime/Python.Runtime.dll"
+          if (-not (Test-Path $dll)) { throw "Packaged Python.Runtime.dll is missing." }
+          Set-Content -LiteralPath ($dll + ":Zone.Identifier") -Value ("[ZoneTransfer]" + [Environment]::NewLine + "ZoneId=3") -NoNewline
+          & (Join-Path $PWD "dist/SakuraWorkshop/SakuraWorkshop.exe") --runtime-self-test
+          if ($LASTEXITCODE -ne 0) { throw "Packaged WinForms/Python.NET runtime smoke test failed." }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw "Inno Setup compiler missing." }
+
+      - name: Package portable ZIP and installer
+        shell: pwsh
+        run: |
+          Set-Location source
+          New-Item -ItemType Directory -Force -Path release/stage | Out-Null
+          robocopy "dist/SakuraWorkshop" "release/stage/SakuraWorkshop" /E /XD data data_before_migration_* /XF *.pyc | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "Portable package staging failed." }
+          $suffix = "build-${{ github.sha }}".Substring(0, 14)
+          tar.exe -a -c -f "release/SakuraWorkshop-Portable-$suffix.zip" -C "release/stage" "SakuraWorkshop"
+          if ($LASTEXITCODE -ne 0) { throw "Portable ZIP creation failed." }
+          $iss = @'
+          #define MyAppVersion "16.2.0"
+          [Setup]
+          AppId={{A5E1C71B-67B2-4B2A-9D6D-8EAA9BFA1600}
+          AppName=樱花工坊
+          AppVersion={#MyAppVersion}
+          AppPublisher=樱花工坊
+          DefaultDirName={localappdata}\Programs\SakuraWorkshop
+          DefaultGroupName=樱花工坊
+          DisableProgramGroupPage=yes
+          PrivilegesRequired=lowest
+          ArchitecturesInstallIn64BitMode=x64
+          UsePreviousAppDir=yes
+          OutputDir=release
+          OutputBaseFilename=SakuraWorkshop-Setup-$suffix
+          UninstallDisplayIcon={app}\SakuraWorkshop.exe
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+          CloseApplications=yes
+          RestartApplications=no
+          [Dirs]
+          Name: "{app}\data"; Flags: uninsneveruninstall
+          [Files]
+          Source: "dist\SakuraWorkshop\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "data\*"
+          [Icons]
+          Name: "{autoprograms}\樱花工坊"; Filename: "{app}\SakuraWorkshop.exe"; WorkingDir: "{app}"
+          [Run]
+          Filename: "{app}\SakuraWorkshop.exe"; Description: "启动樱花工坊"; Flags: nowait postinstall skipifsilent
+          '@
+          $issPath = Join-Path $PWD "SakuraWorkshop.iss"
+          Set-Content -Path $issPath -Value $iss -Encoding utf8
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" $issPath
+          if ($LASTEXITCODE -ne 0) { throw "Installer creation failed." }
+          Get-FileHash "release/SakuraWorkshop-Portable-$suffix.zip" -Algorithm SHA256 | Format-List | Out-File "release/SHA256-$suffix.txt"
+          Get-FileHash "release/SakuraWorkshop-Setup-$suffix.exe" -Algorithm SHA256 | Format-List | Out-File "release/SHA256-$suffix.txt" -Append
+
+      - name: Upload build artifacts (no public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SakuraWorkshop-Windows-build-${{ github.sha }}
+          path: |
+            source/release/*.zip
+            source/release/*.exe
+            source/release/SHA256-*.txt
+          if-no-files-found: error
+          retention-days: 14

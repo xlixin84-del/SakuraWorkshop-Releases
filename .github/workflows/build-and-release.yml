@@ -44,7 +44,7 @@ jobs:
             $sourceRef = ("${{ inputs.source_ref }}").Trim()
             $pre = "${{ inputs.prerelease }}"
           } else {
-            $version = "v15.2.0"
+            $version = "v15.2.1"
             $sourceRef = "main"
             $pre = "false"
           }
@@ -83,7 +83,7 @@ jobs:
           root = Path("source")
           main_path = root / "app" / "main.py"
           s = main_path.read_text(encoding="utf-8")
-          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "15.2.0"', 1)
+          s = s.replace('APP_VERSION = "15.1.1"', 'APP_VERSION = "15.2.1"', 1)
           s = s.replace('GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Updates"', 'GITHUB_REPO = "xlixin84-del/SakuraWorkshop-Releases"', 1)
           needle = 'def submit_vidu_one(shot_id, model, duration, resolution, aspect_ratio, asset_id, audio, off_peak):'
           helper = '''def _vidu_image_data_url(image_path):
@@ -148,6 +148,30 @@ jobs:
           if old_error not in s:
               raise SystemExit("Vidu error handler patch point not found; refusing to build unpatched source.")
           s = s.replace(old_error, new_error, 1)
+          launcher_path = root / "desktop_launcher.py"
+          launcher = launcher_path.read_text(encoding="utf-8")
+          bootstrap = r'''# Windows download protection workaround for the bundled Python.NET assembly.
+          import os as _sw_os
+          import sys as _sw_sys
+          from pathlib import Path as _sw_Path
+          if _sw_sys.platform == "win32" and getattr(_sw_sys, "frozen", False):
+              _sw_root = _sw_Path(getattr(_sw_sys, "_MEIPASS", _sw_Path(_sw_sys.executable).parent))
+              _sw_python_runtime = _sw_root / "pythonnet" / "runtime" / "Python.Runtime.dll"
+              if _sw_python_runtime.is_file():
+                  try:
+                      _sw_os.remove(str(_sw_python_runtime) + ":Zone.Identifier")
+                  except FileNotFoundError:
+                      pass
+                  except OSError as _sw_error:
+                      raise RuntimeError("无法解除 Windows 对 Python.Runtime.dll 的下载阻止，请检查文件权限。") from _sw_error
+          if "--runtime-self-test" in _sw_sys.argv:
+              import clr
+              import webview.platforms.winforms
+              raise SystemExit(0)
+
+          '''
+          if "--runtime-self-test" not in launcher:
+              launcher_path.write_text(bootstrap + launcher, encoding="utf-8")
           main_path.write_text(s, encoding="utf-8")
           (root / "requirements-desktop.txt").write_text(
               "# Pinned Windows desktop dependencies to avoid the reported pythonnet/Python.Runtime mismatch.\n"
@@ -182,6 +206,14 @@ jobs:
             throw "Windows build did not produce SakuraWorkshop.exe"
           }
           New-Item -ItemType Directory -Force -Path "dist/SakuraWorkshop/data" | Out-Null
+          $dll = Join-Path $PWD "dist/SakuraWorkshop/_internal/pythonnet/runtime/Python.Runtime.dll"
+          if (-not (Test-Path $dll)) { throw "Packaged Python.Runtime.dll is missing." }
+          Set-Content -LiteralPath ($dll + ":Zone.Identifier") -Value ("[ZoneTransfer]" + [Environment]::NewLine + "ZoneId=3") -NoNewline
+          & (Join-Path $PWD "dist/SakuraWorkshop/SakuraWorkshop.exe") --runtime-self-test
+          if ($LASTEXITCODE -ne 0) { throw "Packaged WinForms/Python.NET smoke test failed with exit code $LASTEXITCODE." }
+          $blockedStream = Get-Item -LiteralPath $dll -Stream * | Where-Object { $_.Stream -eq "Zone.Identifier" }
+          if ($blockedStream) { throw "Startup did not remove the simulated Windows download-block marker." }
+          Write-Host "Packaged EXE passed Python.NET WinForms startup test with simulated Mark-of-the-Web."
 
       - name: Package update and checksum
         shell: pwsh

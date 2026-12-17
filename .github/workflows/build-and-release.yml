@@ -97,7 +97,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           robocopy "dist/SakuraWorkshop" $stage /E /XD data data_before_migration_* /XF *.pyc | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "Failed to stage release package." }
-          Compress-Archive -Path "release/stage/SakuraWorkshop" -DestinationPath "release/SakuraWorkshop-win64.zip" -CompressionLevel Optimal -Force
+          tar.exe -a -c -f "release/SakuraWorkshop-win64.zip" -C "release/stage" "SakuraWorkshop"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to create ZIP archive (tar exit code: $LASTEXITCODE)." }
           $hash = (Get-FileHash "release/SakuraWorkshop-win64.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  SakuraWorkshop-win64.zip" | Set-Content "release/SHA256.txt" -Encoding ascii
           Remove-Item "release/stage" -Recurse -Force

@@ -146,7 +146,7 @@ jobs:
         shell: pwsh
         run: |
           Set-Location source
-          python -c "from PIL import Image; im=Image.open(r'app/static/sakuraworkshop-icon.webp').convert('RGBA'); im.save(r'app/static/sakuraworkshop.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          python -c "from PIL import Image; im=Image.open(r'app/static/sakuraworkshop-icon.jpg').convert('RGBA'); im.save(r'app/static/sakuraworkshop.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
           if ($LASTEXITCODE -ne 0) { throw "Application icon conversion failed." }
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --icon "app/static/sakuraworkshop.ico" --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
           if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) {

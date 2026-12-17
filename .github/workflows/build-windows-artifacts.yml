@@ -143,6 +143,7 @@ jobs:
           [Run]
           Filename: "{app}\SakuraWorkshop.exe"; Description: "启动樱花工坊"; Flags: nowait postinstall skipifsilent
           '@
+          $iss = $iss.Replace('SakuraWorkshop-Setup-$suffix', "SakuraWorkshop-Setup-$suffix")
           $issPath = Join-Path $PWD "SakuraWorkshop.iss"
           Set-Content -Path $issPath -Value $iss -Encoding utf8
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" $issPath

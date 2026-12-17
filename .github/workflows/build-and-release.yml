@@ -1,10 +1,6 @@
 name: Build and publish Windows release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/build-and-release.yml
   repository_dispatch:
     types: [publish-sakura-release]
   workflow_dispatch:
@@ -167,6 +163,8 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "Inno Setup compiler was not installed." }
 
       - name: Package update, installer and checksums
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         shell: pwsh
         run: |
           Set-Location source
@@ -178,7 +176,7 @@ jobs:
           tar.exe -a -c -f "release/SakuraWorkshop-win64.zip" -C "release/stage" "SakuraWorkshop"
           if ($LASTEXITCODE -ne 0) { throw "Failed to create ZIP archive (tar exit code: $LASTEXITCODE)." }
           $iss = @'
-          #define MyAppVersion "16.1.0"
+          #define MyAppVersion "__APP_VERSION__"
           [Setup]
           AppId={{A5E1C71B-67B2-4B2A-9D6D-8EAA9BFA1600}
           AppName=樱花工坊
@@ -215,6 +213,7 @@ jobs:
           [Run]
           Filename: "{app}\SakuraWorkshop.exe"; Description: "启动樱花工坊"; Flags: nowait postinstall skipifsilent
           '@
+          $iss = $iss.Replace("__APP_VERSION__", $env:RELEASE_VERSION.TrimStart("v"))
           $issPath = Join-Path $PWD "SakuraWorkshop.iss"
           Set-Content -Path $issPath -Value $iss -Encoding utf8
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"

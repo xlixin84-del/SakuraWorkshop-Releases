@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: xlixin84-del/SakuraWorkshop-Updates
-          ref: main
+          ref: feature/director-11-fields
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           path: private-source
 
@@ -79,6 +79,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r source/requirements.txt
           python -m pip install -r source/requirements-desktop.txt
+          python -m pip install Pillow
           python -c "import clr; import webview.platforms.winforms; print('pythonnet and WinForms backend import OK')"
           if ($LASTEXITCODE -ne 0) { throw "Desktop runtime preflight failed." }
 
@@ -86,7 +87,9 @@ jobs:
         shell: pwsh
         run: |
           Set-Location source
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
+          python -c "from PIL import Image; im=Image.open(r'app/static/sakuraworkshop-icon.webp').convert('RGBA'); im.save(r'app/static/sakuraworkshop.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          if ($LASTEXITCODE -ne 0) { throw "Application icon conversion failed." }
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --icon "app/static/sakuraworkshop.ico" --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
           if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) { throw "SakuraWorkshop.exe was not produced." }
           New-Item -ItemType Directory -Force -Path "dist/SakuraWorkshop/data" | Out-Null
           $config = '<?xml version="1.0" encoding="utf-8"?><configuration><runtime><loadFromRemoteSources enabled="true" /></runtime></configuration>'
@@ -110,11 +113,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path release/stage | Out-Null
           robocopy "dist/SakuraWorkshop" "release/stage/SakuraWorkshop" /E /XD data data_before_migration_* /XF *.pyc | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "Portable package staging failed." }
-          $suffix = "build-${{ github.sha }}".Substring(0, 14)
+          $suffix = "v16.3.0"
           tar.exe -a -c -f "release/SakuraWorkshop-Portable-$suffix.zip" -C "release/stage" "SakuraWorkshop"
           if ($LASTEXITCODE -ne 0) { throw "Portable ZIP creation failed." }
           $iss = @'
-          #define MyAppVersion "16.2.0"
+          #define MyAppVersion "16.3.0"
           [Setup]
           AppId={{A5E1C71B-67B2-4B2A-9D6D-8EAA9BFA1600}
           AppName=樱花工坊
@@ -127,7 +130,7 @@ jobs:
           ArchitecturesInstallIn64BitMode=x64
           UsePreviousAppDir=yes
           OutputDir=release
-          OutputBaseFilename=SakuraWorkshop-Setup-$suffix
+          OutputBaseFilename=SakuraWorkshop-Setup-v16.3.0
           UninstallDisplayIcon={app}\SakuraWorkshop.exe
           Compression=lzma2
           SolidCompression=yes
@@ -143,13 +146,13 @@ jobs:
           [Run]
           Filename: "{app}\SakuraWorkshop.exe"; Description: "启动樱花工坊"; Flags: nowait postinstall skipifsilent
           '@
-          $iss = $iss.Replace('SakuraWorkshop-Setup-$suffix', "SakuraWorkshop-Setup-$suffix")
           $issPath = Join-Path $PWD "SakuraWorkshop.iss"
           Set-Content -Path $issPath -Value $iss -Encoding utf8
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" $issPath
           if ($LASTEXITCODE -ne 0) { throw "Installer creation failed." }
-          Get-FileHash "release/SakuraWorkshop-Portable-$suffix.zip" -Algorithm SHA256 | Format-List | Out-File "release/SHA256-$suffix.txt"
-          Get-FileHash "release/SakuraWorkshop-Setup-$suffix.exe" -Algorithm SHA256 | Format-List | Out-File "release/SHA256-$suffix.txt" -Append
+          $zipHash = (Get-FileHash "release/SakuraWorkshop-Portable-$suffix.zip" -Algorithm SHA256).Hash.ToLower()
+          $setupHash = (Get-FileHash "release/SakuraWorkshop-Setup-$suffix.exe" -Algorithm SHA256).Hash.ToLower()
+          @("$zipHash  SakuraWorkshop-Portable-$suffix.zip", "$setupHash  SakuraWorkshop-Setup-$suffix.exe") | Set-Content "release/SakuraWorkshop-SHA256-$suffix.txt" -Encoding ascii
 
       - name: Upload build artifacts (no public release)
         uses: actions/upload-artifact@v4
@@ -158,6 +161,6 @@ jobs:
           path: |
             source/release/*.zip
             source/release/*.exe
-            source/release/SHA256-*.txt
+            source/release/SakuraWorkshop-SHA256-*.txt
           if-no-files-found: error
           retention-days: 14

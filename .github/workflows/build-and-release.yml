@@ -30,6 +30,8 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
+      - name: Checkout release workflow config
+        uses: actions/checkout@v4
       - name: Resolve release inputs
         id: release
         shell: pwsh

@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc25",
+  "version": "v16.4.0-rc26",
   "source_ref": "feature/vidu-q4-character2video-fix-rc24",
   "prerelease": true,
-  "build_note": "Fix desktop launcher time variable scope startup failure; retain Vidu Q4 character2video 15-image reference fix"
+  "build_note": "Preserve full storyboard prompt fields: dialogue, ambience, SFX, visual action, blocking, camera and director notes; includes launcher time-scope and Q4 15-image fixes"
 }

@@ -153,100 +153,30 @@ jobs:
           python -c "from app.main import _windows_dpapi; secret=b'SakuraWorkshop DPAPI smoke test'; assert _windows_dpapi(_windows_dpapi(secret, True), False) == secret; print('Windows DPAPI credential protection round-trip OK')"
           if ($LASTEXITCODE -ne 0) { throw "Windows DPAPI credential protection test failed." }
 
-      - name: Validate manual storyboard and asset text import
+      - name: Validate selectable model integration for original AI analysis
         shell: pwsh
         run: |
           $env:PYTHONPATH = "source"
           @'
-          from app.main import _decode_import_json, _parse_storyboard_text, _parse_asset_text, _import_asset_key
+          from pathlib import Path
+          import inspect
+          from app.main import app, analyze, call_llm
 
-          storyboard = """第1集
-          分镜 1｜1-1 酒楼冲突｜总时长 12 秒
-          【场景】
-          <酒楼大厅>参考@酒楼大厅场景
-          【人物】
-          <酒客甲>对应@酒客甲
-          镜头 1｜1-1 推门｜5 秒
-          叙事任务：观众知道酒客甲进入酒楼。
-          情绪目的：建立紧张感。
-          景别与构图：中景。理由：交代空间。
-          镜头参数：35mm。理由：自然视角。
-          运镜方式：缓慢推进。理由：强调进入。
-          画面内容：酒客甲推门进入。
-          空间与站位：前：门框／中：酒客甲／后：柜台。
-          氛围与音效：木门声。
-          台词：无
-          镜头 2｜1-2 环顾四周｜7 秒
-          叙事任务：观众知道酒客甲正在寻找目标。
-          情绪目的：保持悬念。
-          景别与构图：近景。理由：突出视线。
-          镜头参数：50mm。理由：压缩背景。
-          运镜方式：固定。理由：观察表情。
-          画面内容：酒客甲环顾四周。
-          空间与站位：前：桌角／中：酒客甲／后：窗户。
-          氛围与音效：室内人声。
-          台词：无
-          —— 分镜 1 结束 ——
-          """
-          shots = _parse_storyboard_text(storyboard)
-          assert len(shots) == 2, shots
-          assert shots[0]["scene"] == "酒楼大厅", shots[0]
-          assert shots[0]["episode"] == "第1集", shots[0]
-          assert shots[0]["duration"] == 5, shots[0]
-          assert "酒客甲" in shots[0]["asset_names"], shots[0]
- 
-          director_storyboard = """第二集：施法者的代价 · 常规集 · 1分55秒
-          ================================================================
-          02-1 北境边境城·酒馆密室 [内] [夜]
-          人物：伽蓝、酒馆老板、重伤盗贼
-          ================================================================
-          ### 镜号 01（11秒）
-          **参考角色**：伽蓝(黑色法师长袍)；酒馆老板(酒馆工作服)；重伤盗贼(破损深色皮甲)
-          **参考场景**：北境边境城·酒馆密室（夜晚）
-          **镜头 1（0-3秒）**：[中景，平视，朝木床]
-          伽蓝走到床边停下，视线落在盗贼发青的脸上。
-          音效／环境音：木地板脚步声；床板轻微承重声。
-          **镜头 2（3-7秒）**：[近景，侧面平视]
-          > 酒馆老板 台词（成年男性、压低声音）：他三天前被冰凌豹抓伤。
-          **镜头 3（7-11秒）**：[双人中近景]
-          > 酒馆老板 台词（成年男性、低声补充）：城里的药剂师都看过了，没人能治。
-          **收束（9-11秒）**：伽蓝右手停在盗贼额头上方。
-          **下镜承接**：下一镜由伽蓝手部特写接入。
-          """
-          director_shots = _parse_storyboard_text(director_storyboard)
-          assert len(director_shots) == 1, director_shots
-          assert director_shots[0]["episode"] == "第2集", director_shots[0]
-          assert director_shots[0]["shot_no"] == "01", director_shots[0]
-          assert director_shots[0]["duration"] == 11, director_shots[0]
-          assert director_shots[0]["scene"] == "北境边境城·酒馆密室", director_shots[0]
-          assert len(director_shots[0]["asset_names"]) == 4, director_shots[0]
-          assert "他三天前被冰凌豹抓伤" in director_shots[0]["dialogue"], director_shots[0]
-          assert "下一镜由伽蓝手部特写接入" in director_shots[0]["prompt"], director_shots[0]
+          analyze_source = inspect.getsource(analyze)
+          assert 'get_model(inp.model_id)' in analyze_source
+          assert 'call_llm(model, system, p["script"])' in analyze_source
+          routes = {getattr(route, "path", "") for route in app.routes}
+          assert not any(path.endswith("/import-analysis") for path in routes), routes
 
-          asset_text = """【人物】酒客甲·人形·常服
-          - 性别/原始年龄：男/35岁
-          中文提示词：UE5 3D 人物设定。
-          【人物】酒客甲·人形·夜行服
-          - 性别/原始年龄：男/35岁
-          中文提示词：夜行服人物设定。
-          【场景】酒楼大厅
-          - 建筑结构/材质：木质结构。
-          中文提示词：酒楼场景设定。
-          【道具】酒壶
-          - 材质/颜色：青铜色。
-          中文提示词：酒壶道具设定。
-          """
-          assets = _parse_asset_text(asset_text)
-          assert len(assets) == 4, assets
-          assert assets[0]["asset_type"] == "character", assets[0]
-          assert _import_asset_key(assets[0]["name"]) != _import_asset_key(assets[1]["name"]), assets
-          fence = chr(96) * 3
-          decoded = _decode_import_json(fence + 'json\n[{"asset_type":"scene","name":"酒楼大厅"}]\n' + fence)
-          assert isinstance(decoded, list) and decoded[0]["name"] == "酒楼大厅", decoded
-          print("Manual storyboard and asset import parser smoke tests passed.")
-          '@ | Set-Content -Path validate_manual_import.py -Encoding utf8
-          python validate_manual_import.py
-          if ($LASTEXITCODE -ne 0) { throw "Manual import parser smoke tests failed." }
+          ui = Path("source/app/static/index.html").read_text(encoding="utf-8")
+          assert 'id="analyzeModel"' in ui
+          assert "setActiveAnalysisModel" in ui
+          assert "importProjectText" not in ui
+          assert "importModel" not in ui
+          print("Original AI analysis uses the selected model; dedicated text-import recognition is absent.")
+          '@ | Set-Content -Path validate_model_integration.py -Encoding utf8
+          python validate_model_integration.py
+          if ($LASTEXITCODE -ne 0) { throw "Selectable model integration smoke tests failed." }
 
       - name: Build Windows desktop application
         shell: pwsh

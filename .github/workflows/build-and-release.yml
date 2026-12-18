@@ -1,4 +1,5 @@
 name: Build and publish Windows release
+# Re-run candidate build after updating the pinned source commit.
 
 on:
   repository_dispatch:

@@ -1,5 +1,5 @@
 {
-  "version": "v16.4.0-rc36",
-  "source_ref": "feature/vidu-history-rearchive-rc36",
+  "version": "v16.4.0-rc37",
+  "source_ref": "feature/vidu-get-task-creations-fallback-rc37",
   "prerelease": true
 }

@@ -1,5 +1,5 @@
 {
-  "version": "v16.4.0-rc13",
-  "source_ref": "215ba370413e0012255c2c19b61c39564ede4b43",
+  "version": "v16.4.0-rc14",
+  "source_ref": "feature/updater-safe-zip-extraction-rc14",
   "prerelease": true
 }

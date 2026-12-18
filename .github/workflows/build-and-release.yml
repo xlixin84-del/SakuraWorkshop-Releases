@@ -3,6 +3,9 @@ name: Build and publish Windows release
 on:
   repository_dispatch:
     types: [publish-sakura-release]
+  push:
+    branches:
+      - 'release-candidate/**'
   workflow_dispatch:
     inputs:
       version:
@@ -41,6 +44,11 @@ jobs:
             $version = ("${{ inputs.version }}").Trim()
             $sourceRef = ("${{ inputs.source_ref }}").Trim()
             $pre = "${{ inputs.prerelease }}"
+          } elseif ("${{ github.event_name }}" -eq "push") {
+            $releaseConfig = Get-Content "release-inputs.json" -Raw | ConvertFrom-Json
+            $version = ([string]$releaseConfig.version).Trim()
+            $sourceRef = ([string]$releaseConfig.source_ref).Trim()
+            $pre = [string]$releaseConfig.prerelease
           } else {
             $version = "v16.2.0"
             $sourceRef = "main"

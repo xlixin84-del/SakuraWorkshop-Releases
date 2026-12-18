@@ -2,5 +2,5 @@
   "version": "v16.4.0-rc39",
   "source_ref": "feature/director-format-import-rc39",
   "prerelease": true,
-  "build_revision": "asset-extraction-fallback-ec42a85"
+  "build_revision": "regex-escaping-fix-a67d350"
 }

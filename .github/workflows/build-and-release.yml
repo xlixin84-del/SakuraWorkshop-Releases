@@ -33,7 +33,8 @@ jobs:
         run: |
           if ("${{ github.event_name }}" -eq "repository_dispatch") {
             $version = "${{ github.event.client_payload.version }}"
-            $sourceRef = "main"
+            $sourceRef = "${{ github.event.client_payload.source_ref }}"
+            if (-not $sourceRef) { $sourceRef = "main" }
             $pre = "false"
           } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") {
             $version = ("${{ inputs.version }}").Trim()

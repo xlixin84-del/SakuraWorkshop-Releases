@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc40",
+  "version": "v16.4.0-rc41",
   "source_ref": "feature/director-format-import-rc39",
   "prerelease": true,
-  "build_revision": "f83f33494073dee7bead2e05f05d63d94c828d0b"
+  "build_revision": "32474428d431e14695729e1fe9d36eeb97061a71"
 }

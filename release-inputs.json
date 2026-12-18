@@ -2,5 +2,6 @@
   "version": "v16.4.0-rc47",
   "source_ref": "feature/text-import-chunked-recognition-rc43",
   "prerelease": true,
-  "build_revision": "feature/text-import-chunked-recognition-rc43-joint-parallel"
+  "build_revision": "feature/text-import-chunked-recognition-rc43"
 }
+

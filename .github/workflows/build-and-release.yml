@@ -261,6 +261,7 @@ jobs:
           name: 樱花工坊 ${{ steps.release.outputs.version }}
           prerelease: ${{ steps.release.outputs.prerelease == 'true' }}
           generate_release_notes: true
+          overwrite_files: true
           files: |
             source/release/SakuraWorkshop-Portable-*.zip
             source/release/SakuraWorkshop-Setup-*.exe

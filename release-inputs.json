@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc24",
+  "version": "v16.4.0-rc25",
   "source_ref": "feature/vidu-q4-character2video-fix-rc24",
   "prerelease": true,
-  "build_note": "Q4 character2video 15-image reference fix; source validation passed"
+  "build_note": "Fix desktop launcher time variable scope startup failure; retain Vidu Q4 character2video 15-image reference fix"
 }

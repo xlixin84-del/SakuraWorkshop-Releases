@@ -35,7 +35,8 @@ jobs:
             $version = "${{ github.event.client_payload.version }}"
             $sourceRef = "${{ github.event.client_payload.source_ref }}"
             if (-not $sourceRef) { $sourceRef = "main" }
-            $pre = "false"
+            $pre = "${{ github.event.client_payload.prerelease }}"
+            if ($pre -ne "true" -and $pre -ne "false") { $pre = "false" }
           } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") {
             $version = ("${{ inputs.version }}").Trim()
             $sourceRef = ("${{ inputs.source_ref }}").Trim()

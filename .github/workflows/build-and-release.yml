@@ -158,8 +158,35 @@ jobs:
         shell: pwsh
         run: |
           Set-Location source
-          python -c "from PIL import Image; im=Image.open(r'app/static/sakuraworkshop-icon.webp').convert('RGBA'); im.save(r'app/static/sakuraworkshop.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
-          if ($LASTEXITCODE -ne 0) { throw "Application icon conversion failed." }
+          @'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          root = Path('app/static')
+          candidates = [root / 'sakuraworkshop-icon.png', root / 'sakuraworkshop-icon.webp', root / 'sakuraworkshop-icon.jpg']
+          icon = None
+          for path in candidates:
+              if not path.exists():
+                  continue
+              try:
+                  with Image.open(path) as source:
+                      source.load()
+                      icon = source.convert('RGBA')
+                  print(f'Using valid application icon: {path.name}')
+                  break
+              except Exception as exc:
+                  print(f'Skipping invalid icon {path.name}: {exc}')
+          if icon is None:
+              print('No valid source icon found; generating fallback app icon.')
+              icon = Image.new('RGBA', (512, 512), (20, 12, 42, 255))
+              draw = ImageDraw.Draw(icon)
+              draw.rounded_rectangle((28, 28, 484, 484), radius=112, fill=(31, 17, 65, 255), outline=(112, 66, 180, 255), width=8)
+              draw.arc((112, 92, 400, 380), start=205, end=35, fill=(255, 70, 177, 255), width=48)
+              draw.arc((112, 132, 400, 420), start=25, end=215, fill=(151, 104, 255, 255), width=48)
+              draw.polygon([(302, 194), (302, 318), (394, 256)], fill=(255, 220, 248, 255))
+          icon.save(root / 'sakuraworkshop.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+          '@ | Set-Content -Path make_icon.py -Encoding utf8
+          python make_icon.py
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path 'app/static/sakuraworkshop.ico')) { throw 'Application icon generation failed.' }
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --icon "app/static/sakuraworkshop.ico" --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
           if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) {
             throw "Windows build did not produce SakuraWorkshop.exe"

@@ -1,5 +1,5 @@
 {
-  "version": "v16.4.0-rc47",
+  "version": "v16.4.0-rc48",
   "source_ref": "d9b3a986f6bb4086ba3d7bce26d7a5b1884326b7",
   "prerelease": true,
   "build_revision": "feature/text-import-chunked-recognition-rc43"

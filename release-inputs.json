@@ -1,5 +1,5 @@
 {
-  "version": "v16.4.0-rc14",
-  "source_ref": "feature/updater-safe-zip-extraction-rc14",
+  "version": "v16.4.0-rc15",
+  "source_ref": "feature/temporarily-disable-watermark-guard-rc15",
   "prerelease": true
 }

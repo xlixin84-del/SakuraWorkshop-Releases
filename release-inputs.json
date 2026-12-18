@@ -1,5 +1,6 @@
 {
   "version": "v16.4.0-rc23",
   "source_ref": "feature/vidu-schema-preflight-rc24c",
-  "prerelease": true
+  "prerelease": true,
+  "build_note": "retry-after-config-commit"
 }

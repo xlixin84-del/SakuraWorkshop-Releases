@@ -157,7 +157,30 @@ jobs:
         shell: pwsh
         run: |
           Set-Location source
-          python -c "from PIL import Image; im=Image.open(r'app/static/sakuraworkshop-icon.jpg').convert('RGBA'); im.save(r'app/static/sakuraworkshop.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          @'
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          icon_path = Path("app/static/sakuraworkshop-icon.jpg")
+          try:
+              im = Image.open(icon_path).convert("RGBA")
+              im.load()
+          except Exception:
+              # Rebuild a clean Sakura Workshop mark if the bundled legacy JPEG is damaged.
+              im = Image.new("RGBA", (1024, 1024), (35, 40, 46, 255))
+              d = ImageDraw.Draw(im)
+              d.rounded_rectangle((36, 36, 988, 988), radius=190, outline=(215, 185, 142, 255), width=24)
+              cx, cy = 512, 455
+              petal = (238, 190, 198, 255)
+              for dx, dy in [(0,-185),(176,-57),(109,150),(-109,150),(-176,-57)]:
+                  d.ellipse((cx+dx-112, cy+dy-145, cx+dx+112, cy+dy+145), fill=petal, outline=(255,224,224,255), width=12)
+              d.ellipse((cx-88, cy-88, cx+88, cy+88), fill=(232, 194, 126, 255), outline=(255, 235, 184, 255), width=14)
+              d.rounded_rectangle((285, 770, 739, 855), radius=24, fill=(215,185,142,255))
+              d.polygon([(465, 786), (465, 839), (525, 812)], fill=(35,40,46,255))
+              im.convert("RGB").save(icon_path, "JPEG", quality=94)
+              im = Image.open(icon_path).convert("RGBA")
+          im.save(r"app/static/sakuraworkshop.ico", format="ICO", sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+          '@ | Set-Content -Path create_icon.py -Encoding utf8
+          python create_icon.py
           if ($LASTEXITCODE -ne 0) { throw "Application icon conversion failed." }
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name SakuraWorkshop --icon "app/static/sakuraworkshop.ico" --add-data "app;app" --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import=clr --hidden-import=pythonnet --hidden-import=clr_loader --collect-all docx --collect-all uvicorn --collect-all fastapi --collect-all starlette --collect-all multipart desktop_launcher.py
           if (-not (Test-Path "dist/SakuraWorkshop/SakuraWorkshop.exe")) {

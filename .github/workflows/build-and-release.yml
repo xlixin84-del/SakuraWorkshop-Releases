@@ -139,6 +139,9 @@ jobs:
           python -m pip install Pillow
           python -c "import clr; import webview.platforms.winforms; print('pythonnet and pywebview WinForms backend import OK')"
           if ($LASTEXITCODE -ne 0) { throw "Windows desktop runtime preflight failed." }
+          $env:PYTHONPATH = "source"
+          python -c "from app.main import _windows_dpapi; secret=b'SakuraWorkshop DPAPI smoke test'; assert _windows_dpapi(_windows_dpapi(secret, True), False) == secret; print('Windows DPAPI credential protection round-trip OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Windows DPAPI credential protection test failed." }
 
       - name: Build Windows desktop application
         shell: pwsh

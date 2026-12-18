@@ -1,5 +1,5 @@
 {
-  "version": "v16.4.0-rc37",
-  "source_ref": "feature/vidu-get-task-creations-fallback-rc37",
+  "version": "v16.4.0-rc38",
+  "source_ref": "feature/video-playback-compat-rc38",
   "prerelease": true
 }

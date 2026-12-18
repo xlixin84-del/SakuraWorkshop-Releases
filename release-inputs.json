@@ -1,5 +1,6 @@
 {
   "version": "v16.4.0-rc39",
   "source_ref": "feature/director-format-import-rc39",
-  "prerelease": true
+  "prerelease": true,
+  "build_revision": "role-label-parser-fix-26c718c"
 }

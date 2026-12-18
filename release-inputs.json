@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc39",
+  "version": "v16.4.0-rc40",
   "source_ref": "feature/director-format-import-rc39",
   "prerelease": true,
-  "build_revision": "regex-escaping-fix-a67d350"
+  "build_revision": "191392ea631df13e71e4c7c1385b49291083b750"
 }

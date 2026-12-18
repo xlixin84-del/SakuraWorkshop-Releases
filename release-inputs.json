@@ -1,5 +1,5 @@
 {
-  "version": "v16.4.0-rc15",
-  "source_ref": "feature/temporarily-disable-watermark-guard-rc15",
+  "version": "v16.4.0-rc16",
+  "source_ref": "feature/complete-iteration-rc16",
   "prerelease": true
 }

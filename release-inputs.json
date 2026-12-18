@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc27",
+  "version": "v16.4.0-rc28",
   "source_ref": "feature/vidu-q4-character2video-fix-rc24",
   "prerelease": true,
-  "build_note": "Fix Vidu MCP video archive lookup using live get_download_info identifier schema; preserve completed generation state and local preview path; includes full storyboard prompt and launcher/Q4 fixes"
+  "build_note": "RC28: validated Vidu Q4 MCP workflow, multi-video shot versions and compact video preview; updater extraction retry regression fixed."
 }

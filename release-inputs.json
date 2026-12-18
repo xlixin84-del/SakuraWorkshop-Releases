@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc23",
-  "source_ref": "feature/vidu-schema-preflight-rc24c",
+  "version": "v16.4.0-rc24",
+  "source_ref": "feature/vidu-q4-character2video-fix-rc24",
   "prerelease": true,
-  "build_note": "retry-after-config-commit"
+  "build_note": "Q4 character2video 15-image reference fix; source validation passed"
 }

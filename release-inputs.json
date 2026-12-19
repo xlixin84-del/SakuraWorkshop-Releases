@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc52",
-  "source_ref": "5737aa860bca7c60f989fa68f5a0db81bccfac2f",
+  "version": "v16.4.0-rc53",
+  "source_ref": "3452bdfd00c3a2ccd11b6e0e5f1598422ede6529",
   "prerelease": true,
-  "build_revision": "feature/storyboard-fields-ai-fill-rc52"
+  "build_revision": "feature/episode-context-inheritance-rc53"
 }

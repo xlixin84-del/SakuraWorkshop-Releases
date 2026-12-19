@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc48",
-  "source_ref": "d9b3a986f6bb4086ba3d7bce26d7a5b1884326b7",
+  "version": "v16.4.0-rc49",
+  "source_ref": "d749103eee50a13f6a915a90aa3218519febe346",
   "prerelease": true,
-  "build_revision": "feature/text-import-chunked-recognition-rc43"
+  "build_revision": "feature/prop-frequency-filter-rc49"
 }

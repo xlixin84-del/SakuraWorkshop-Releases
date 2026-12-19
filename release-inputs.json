@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc63",
-  "source_ref": "feature/rc63-incremental-updater",
+  "version": "v16.4.0-rc64",
+  "source_ref": "release-candidate/v16.4.0-rc64",
   "prerelease": true,
-  "build_revision": "6785d5de9b0ca89da12dc3498747b05c1f4b2746"
+  "build_revision": "7bfd04e2c3432bfdd767ec3cd7252dc5aed1b381"
 }

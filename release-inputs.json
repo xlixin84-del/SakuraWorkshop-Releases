@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc54",
-  "source_ref": "5180c544cb43468d9bc46a1c42ddb85120997420",
+  "version": "v16.4.0-rc55",
+  "source_ref": "b699887d726eb441fcd0a535aeec1fd28aa354d5",
   "prerelease": true,
-  "build_revision": "feature/asset-extraction-prop-threshold-2-rc54"
+  "build_revision": "feature/merged-scrollable-shot-cards-rc55"
 }

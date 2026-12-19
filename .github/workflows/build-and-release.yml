@@ -247,6 +247,9 @@ jobs:
           $zipHash = (Get-FileHash ("release/" + $portableFile) -Algorithm SHA256).Hash.ToLower()
           $setupHash = (Get-FileHash ("release/" + $setupFile) -Algorithm SHA256).Hash.ToLower()
           @("$zipHash  $portableFile", "$setupHash  $setupFile") | Set-Content ("release/" + $checksumFile) -Encoding ascii
+          $deltaVersion = $env:RELEASE_VERSION.TrimStart("v")
+          python build_delta.py --stage $stage --version $deltaVersion --output release
+          if ($LASTEXITCODE -ne 0) { throw "Failed to generate a version-specific delta update package." }
           Remove-Item "release/stage" -Recurse -Force
           if (-not (Test-Path ("release/" + $portableFile)) -or -not (Test-Path ("release/" + $setupFile)) -or -not (Test-Path ("release/" + $checksumFile))) {
             throw "Release ZIP, installer or checksum is missing."
@@ -265,3 +268,5 @@ jobs:
             source/release/SakuraWorkshop-Portable-*.zip
             source/release/SakuraWorkshop-Setup-*.exe
             source/release/SakuraWorkshop-SHA256-*.txt
+            source/release/SakuraWorkshop-Delta-*.zip
+            source/release/SakuraWorkshop-Delta-SHA256-*.txt

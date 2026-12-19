@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc54",
-  "source_ref": "5180c544cb43468d9bc46a1c42ddb85120997420",
+  "version": "v16.4.0-rc56",
+  "source_ref": "diagnostic/rc54-startup-freeze",
   "prerelease": true,
-  "build_revision": "feature/asset-extraction-prop-threshold-2-rc54"
+  "build_revision": "diagnostic/rc54-startup-freeze"
 }

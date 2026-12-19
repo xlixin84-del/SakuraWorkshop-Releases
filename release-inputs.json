@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc48",
-  "source_ref": "d9b3a986f6bb4086ba3d7bce26d7a5b1884326b7",
+  "version": "v16.4.0-rc50",
+  "source_ref": "502585bbe41faa8ebeb4dcc7bd08ee81ce81a3f0",
   "prerelease": true,
-  "build_revision": "feature/text-import-chunked-recognition-rc43"
+  "build_revision": "feature/precise-costume-asset-filter-rc50"
 }

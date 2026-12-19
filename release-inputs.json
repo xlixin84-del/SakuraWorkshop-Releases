@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc53",
-  "source_ref": "3452bdfd00c3a2ccd11b6e0e5f1598422ede6529",
+  "version": "v16.4.0-rc54",
+  "source_ref": "5180c544cb43468d9bc46a1c42ddb85120997420",
   "prerelease": true,
-  "build_revision": "feature/episode-context-inheritance-rc53"
+  "build_revision": "feature/asset-extraction-prop-threshold-2-rc54"
 }

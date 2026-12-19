@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc51",
-  "source_ref": "5891f9ba0a8185d939ae31a04335451cb93cf04d",
+  "version": "v16.4.0-rc52",
+  "source_ref": "5737aa860bca7c60f989fa68f5a0db81bccfac2f",
   "prerelease": true,
-  "build_revision": "feature/storyboard-parser-format-compat-rc50"
+  "build_revision": "feature/storyboard-fields-ai-fill-rc52"
 }

@@ -1,6 +1,6 @@
 {
-  "version": "v16.4.0-rc61",
+  "version": "v16.4.0-rc62",
   "source_ref": "feature/rc60-superstar-visual-prototype",
   "prerelease": true,
-  "build_revision": "f6a437043fb0dcbf703f3c7088ebebd783e236d9"
+  "build_revision": "f772219d67214d5b7c7cfc167cdaf100fe46128f"
 }

@@ -1,5 +1,5 @@
 name: Build and publish Windows release
-run-name: 樱花工坊 ${{ github.event.client_payload.version || inputs.version || github.event.head_commit.message || github.ref_name }}
+run-name: ${{ github.event.client_payload.version && format('樱花工坊 {0}', github.event.client_payload.version) || inputs.version && format('樱花工坊 {0}', inputs.version) || github.event.head_commit.message || format('樱花工坊 {0}', github.ref_name) }}
 
 on:
   repository_dispatch:

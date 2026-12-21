@@ -27,6 +27,13 @@ on:
 permissions:
   contents: write
 
+# All pushes for the same prerelease version share one build slot. The newest
+# source ref wins; older in-flight builds are cancelled before they can publish
+# stale binaries over the same GitHub Release tag.
+concurrency:
+  group: sakura-release-${{ github.event.client_payload.version || inputs.version || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
